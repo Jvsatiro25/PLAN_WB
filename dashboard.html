@@ -450,7 +450,7 @@
 
         @media (max-width: 768px) {
             .menu-toggle { display: flex; }
-            body { padding-top: 4.5rem; }
+            body { padding-top: 4.5rem !important; }
         }
     </style>
 </head>
@@ -593,9 +593,7 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
-    // ===== Menu mobile =====
     const sidebar = document.getElementById("sidebar");
-    document.getElementById("menuToggle").addEventListener("click", () => sidebar.classList.toggle("open"));
 
     // ===== Exportar planilha para Excel (.xlsx, abre também no Google Sheets) =====
     function formatarData(data) {
@@ -875,5 +873,16 @@
 </script>
 
 
+
+    <script>
+    // Menu mobile: não depende do Firebase
+    (function () {
+        var sidebar = document.getElementById("sidebar");
+        document.getElementById("menuToggle").addEventListener("click", function (e) { e.stopPropagation(); sidebar.classList.toggle("open"); });
+        document.addEventListener("click", function (e) {
+            if (!sidebar.contains(e.target)) sidebar.classList.remove("open");
+        });
+    })();
+    </script>
 </body>
 </html>

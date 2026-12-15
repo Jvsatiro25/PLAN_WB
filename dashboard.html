@@ -86,7 +86,7 @@
             margin-bottom: 0.5rem;
             border-radius: 0.75rem;
             text-decoration: none;
-            color: #374151;
+            color: #454647;
             font-weight: 500;
             transition: all 0.2s;
             cursor: pointer;
@@ -427,10 +427,38 @@
                 grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
             }
         }
+
+        .menu-toggle {
+            display: none;
+            position: fixed;
+            top: 1rem;
+            left: 1rem;
+            z-index: 1100;
+            width: 2.75rem;
+            height: 2.75rem;
+            border: none;
+            border-radius: 0.75rem;
+            background: linear-gradient(135deg, #2563eb, #4f46e5);
+            color: white;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            align-items: center;
+            justify-content: center;
+        }
+
+        .menu-toggle svg { width: 1.5rem; height: 1.5rem; }
+
+        @media (max-width: 768px) {
+            .menu-toggle { display: flex; }
+            body { padding-top: 4.5rem; }
+        }
     </style>
 </head>
 <body>
-    <div class="sidebar">
+    <button class="menu-toggle" id="menuToggle" aria-label="Abrir menu">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+    </button>
+    <div class="sidebar" id="sidebar">
         <div class="sidebar-header">
             <div class="sidebar-logo">
                 <img src="logo1.png" alt="Logo" class="logo-img">
@@ -445,11 +473,23 @@
                 </svg>
                 Planilha 
             </div>
+            <div class="nav-item" onclick="window.location.href='index.html#formulario'">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+                Formulário
+            </div>
             <div class="nav-item active">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
                 </svg>
                 Dashboard
+            </div>
+            <div class="nav-item" id="baixarExcel">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                </svg>
+                <span id="baixarExcelTexto">Baixar Excel</span>
             </div>
         </nav>
     </div>
@@ -535,6 +575,7 @@
         </div>
     </div>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/9.21.0/firebase-app.js";
     import { getFirestore, collection, getDocs, query, orderBy } from "https://www.gstatic.com/firebasejs/9.21.0/firebase-firestore.js";
@@ -551,6 +592,56 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
+
+    // ===== Menu mobile =====
+    const sidebar = document.getElementById("sidebar");
+    document.getElementById("menuToggle").addEventListener("click", () => sidebar.classList.toggle("open"));
+
+    // ===== Exportar planilha para Excel (.xlsx, abre também no Google Sheets) =====
+    function formatarData(data) {
+        if (!data) return "";
+        const partes = data.split("-");
+        return `${partes[2]}/${partes[1]}/${partes[0]}`;
+    }
+
+    document.getElementById("baixarExcel").addEventListener("click", async () => {
+        const texto = document.getElementById("baixarExcelTexto");
+        if (texto.textContent !== "Baixar Excel") return;
+        texto.textContent = "Gerando...";
+        try {
+            const snap = await getDocs(query(collection(db, "FORM_WB "), orderBy("timestamp", "desc")));
+            const linhas = [];
+            snap.forEach(d => {
+                const x = d.data();
+                const arqs = (Array.isArray(x.arquivosURLs) ? x.arquivosURLs : (x.arquivosURLs ? [x.arquivosURLs] : []))
+                    .map(a => typeof a === "string" ? a : a.url).join("\n");
+                linhas.push({
+                    "Assessor": x.assessor || "",
+                    "Data": formatarData(x.data),
+                    "Nome": x.nome || "",
+                    "Contato": x.contato || "",
+                    "Ofício": x.oficio || "",
+                    "Bairro": x.bairro || "",
+                    "Rua": x.rua || "",
+                    "Número": x.numero || "",
+                    "Assunto": x.assunto || "",
+                    "Situação": x.situacao === "Concluído" ? "Concluído" : "Em andamento",
+                    "Arquivos": arqs
+                });
+            });
+            const ws = XLSX.utils.json_to_sheet(linhas);
+            ws["!cols"] = [18, 12, 28, 18, 22, 20, 28, 10, 50, 14, 60].map(wch => ({ wch }));
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Planilha");
+            XLSX.writeFile(wb, "planilha-demandas-" + new Date().toISOString().slice(0, 10) + ".xlsx");
+        } catch (err) {
+            console.error("Erro ao exportar:", err);
+            alert("Erro ao gerar o arquivo Excel.");
+        } finally {
+            texto.textContent = "Baixar Excel";
+            sidebar.classList.remove("open");
+        }
+    });
 
     async function atualizarDashboard() {
         try {
